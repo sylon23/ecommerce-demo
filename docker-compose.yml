@@ -1,0 +1,57 @@
+# OTLP HTTP → collector on the host (e.g. port-forward 30318). Default uses host.docker.internal so
+# containers reach your machine, not "localhost" inside each container.
+# Local runs without Docker: export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://localhost:30318
+
+services:
+  frontend:
+    build: ./frontend
+    ports:
+      - "4000:4000"
+    environment:
+      GATEWAY_URL: http://api-gateway:3001
+      OTEL_SERVICE_NAME: frontend
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://host.docker.internal:30318}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - api-gateway
+
+  api-gateway:
+    build: ./api-gateway
+    ports:
+      - "3001:3001"
+    environment:
+      PRODUCT_SERVICE_URL: http://product-service:3002
+      CHECKOUT_SERVICE_URL: http://checkout-service:3003
+      OTEL_SERVICE_NAME: api-gateway
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://host.docker.internal:30318}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - product-service
+      - checkout-service
+
+  product-service:
+    build: ./product-service
+    expose:
+      - "3002"
+    environment:
+      OTEL_SERVICE_NAME: product-service
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://host.docker.internal:30318}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  checkout-service:
+    build: ./checkout-service
+    expose:
+      - "3003"
+    environment:
+      OTEL_SERVICE_NAME: checkout-service
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://host.docker.internal:30318}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - checkout-data:/app/data
+
+volumes:
+  checkout-data:

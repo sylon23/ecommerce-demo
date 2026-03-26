@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shop — E-commerce</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #faf9f7;
+      --surface: #fff;
+      --text: #1a1a1a;
+      --text-muted: #6b6b6b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --success: #059669;
+      --error: #dc2626;
+      --border: #e5e5e5;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.06);
+      --shadow-hover: 0 4px 12px rgba(0,0,0,0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'DM Sans', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .container { max-width: 900px; margin: 0 auto; padding: 0 1.25rem; }
+
+    /* Nav */
+    nav {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 0;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    nav .container {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .logo { font-weight: 700; font-size: 1.25rem; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; align-items: center; gap: 0.5rem; }
+    .nav-links a {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.5rem 0.85rem;
+      border-radius: var(--radius);
+      color: var(--text-muted);
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 0.9375rem;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-links a:hover { background: var(--bg); color: var(--text); }
+    .nav-links a.active { background: var(--accent); color: #fff; }
+    .cart-badge {
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 600;
+      min-width: 1.25rem;
+      height: 1.25rem;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Pages */
+    .page { display: none; padding: 2rem 0 4rem; }
+    .page.active { display: block; }
+    .page h1 { font-size: 1.5rem; margin-bottom: 1.5rem; font-weight: 600; }
+
+    /* Product grid */
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 1.25rem;
+    }
+    .product-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      box-shadow: var(--shadow);
+      transition: box-shadow 0.2s, border-color 0.2s;
+    }
+    .product-card:hover { box-shadow: var(--shadow-hover); border-color: #d4d4d4; }
+    .product-card h3 { font-size: 1.0625rem; font-weight: 600; margin-bottom: 0.5rem; }
+    .product-card .price { font-size: 1.25rem; font-weight: 600; color: var(--accent); margin-bottom: 1rem; }
+    .product-card .btn-add {
+      width: 100%;
+      padding: 0.6rem 1rem;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-family: inherit;
+      transition: background 0.15s;
+    }
+    .product-card .btn-add:hover { background: var(--accent-hover); }
+    .product-card .btn-add:active { transform: scale(0.98); }
+    .product-card .btn-add.added { background: var(--success); }
+
+    /* Cart */
+    .cart-list { display: flex; flex-direction: column; gap: 0.75rem; }
+    .cart-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.25rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .cart-item .name { font-weight: 500; }
+    .cart-item .price { color: var(--text-muted); font-size: 0.9375rem; }
+    .cart-item .qty {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .cart-item .qty button {
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1.125rem;
+      line-height: 1;
+      color: var(--text);
+      transition: background 0.15s;
+    }
+    .cart-item .qty button:hover { background: var(--bg); }
+    .cart-item .qty span { min-width: 1.5rem; text-align: center; font-weight: 500; }
+    .cart-item .remove {
+      padding: 0.4rem 0.75rem;
+      font-size: 0.875rem;
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s, color 0.15s;
+    }
+    .cart-item .remove:hover { background: #fef2f2; color: var(--error); border-color: #fecaca; }
+
+    .cart-empty {
+      text-align: center;
+      padding: 3rem 2rem;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+    }
+    .cart-empty a { color: var(--accent); font-weight: 500; text-decoration: none; }
+    .cart-empty a:hover { text-decoration: underline; }
+
+    .home-welcome { color: var(--text-muted); font-size: 1.0625rem; }
+    .home-welcome a { color: var(--accent); font-weight: 500; text-decoration: none; }
+    .home-welcome a:hover { text-decoration: underline; }
+
+    .cart-footer {
+      margin-top: 1.5rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .cart-footer-left { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+    .cart-total { font-size: 1.25rem; font-weight: 600; }
+    .simulate-outcome { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--text-muted); }
+    .simulate-outcome select { padding: 0.35rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); font-family: inherit; font-size: 0.875rem; }
+    .btn-checkout {
+      padding: 0.75rem 1.5rem;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-family: inherit;
+      transition: background 0.15s;
+    }
+    .btn-checkout:hover { background: var(--accent-hover); }
+    .btn-checkout:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    /* Messages */
+    .message { padding: 0.75rem 1rem; border-radius: var(--radius); margin-bottom: 1rem; }
+    .message.error { background: #fef2f2; color: var(--error); }
+    .message.success { background: #ecfdf5; color: var(--success); }
+    .toast {
+      position: fixed;
+      bottom: 1.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 0.75rem 1.25rem;
+      border-radius: var(--radius);
+      font-weight: 500;
+      box-shadow: var(--shadow-hover);
+      z-index: 20;
+      animation: fadeIn 0.2s ease;
+    }
+    .toast.success { background: var(--success); color: #fff; }
+    .toast.error { background: var(--error); color: #fff; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateX(-50%) translateY(8px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="container">
+      <a href="#" class="logo" id="nav-home">Shop</a>
+      <div class="nav-links">
+        <a href="#products" id="nav-products">Products</a>
+        <a href="#cart" id="nav-cart">Cart <span class="cart-badge" id="cart-badge">0</span></a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div id="page-home" class="page active">
+      <p class="home-welcome">Welcome. Click <a href="#products">Products</a> to browse or <a href="#cart">Cart</a> to view your cart.</p>
+    </div>
+
+    <div id="page-products" class="page">
+      <div id="message" class="message" style="display: none;"></div>
+      <div id="loading" class="message" style="display: none;">Loading products…</div>
+      <div class="product-grid" id="product-grid"></div>
+    </div>
+
+    <div id="page-cart" class="page">
+      <h1>Cart</h1>
+      <div id="message-cart" class="message" style="display: none;"></div>
+      <div id="cart-content"></div>
+      <div id="cart-footer" class="cart-footer" style="display: none;">
+        <div class="cart-footer-left">
+          <span class="cart-total" id="cart-total">Total: $0.00</span>
+          <div class="simulate-outcome">
+            <label for="simulate-outcome">Simulate:</label>
+            <select id="simulate-outcome" aria-label="Checkout outcome for testing">
+              <option value="success">Success</option>
+              <option value="fail">Failure</option>
+            </select>
+          </div>
+        </div>
+        <button type="button" class="btn-checkout" id="btn-checkout">Proceed to checkout</button>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" style="display: none;" aria-live="polite"></div>
+
+  <script>
+    (function() {
+      let products = [];
+      let cart = []; // { id, name, price, quantity } — synced with server by session
+
+      const productGrid = document.getElementById('product-grid');
+      const cartContent = document.getElementById('cart-content');
+      const cartFooter = document.getElementById('cart-footer');
+      const cartTotal = document.getElementById('cart-total');
+      const cartBadge = document.getElementById('cart-badge');
+      const btnCheckout = document.getElementById('btn-checkout');
+      const messageEl = document.getElementById('message');
+      const loadingEl = document.getElementById('loading');
+      const messageCartEl = document.getElementById('message-cart');
+      const toastEl = document.getElementById('toast');
+
+      const fetchOpts = { credentials: 'include' };
+
+      function showToast(text, type = 'success') {
+        toastEl.textContent = text;
+        toastEl.className = 'toast ' + type;
+        toastEl.style.display = 'block';
+        clearTimeout(toastEl._t);
+        toastEl._t = setTimeout(() => { toastEl.style.display = 'none'; }, 3000);
+      }
+
+      async function loadCart() {
+        try {
+          const res = await fetch('/api/cart', fetchOpts);
+          const data = await res.json();
+          cart = Array.isArray(data) ? data : [];
+        } catch (_) { cart = []; }
+        renderCartBadge();
+      }
+
+      async function saveCart() {
+        try {
+          await fetch('/api/cart', {
+            ...fetchOpts,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items: cart }),
+          });
+        } catch (_) {}
+        renderCartBadge();
+      }
+
+      function renderCartBadge() {
+        const count = cart.reduce((n, i) => n + i.quantity, 0);
+        cartBadge.textContent = count;
+      }
+
+      async function addToCart(product, qty = 1) {
+        const existing = cart.find(i => i.id === product.id);
+        if (existing) existing.quantity += qty;
+        else cart.push({ id: product.id, name: product.name, price: product.price, quantity: qty });
+        await saveCart();
+        renderCartPage();
+        showToast('Added to cart');
+      }
+
+      async function updateCartQty(id, delta) {
+        const item = cart.find(i => i.id === id);
+        if (!item) return;
+        item.quantity += delta;
+        if (item.quantity <= 0) cart = cart.filter(i => i.id !== id);
+        await saveCart();
+        renderCartPage();
+        renderProductButtons();
+      }
+
+      async function removeFromCart(id) {
+        cart = cart.filter(i => i.id !== id);
+        await saveCart();
+        renderCartPage();
+        renderProductButtons();
+      }
+
+      function renderProductButtons() {
+        productGrid.querySelectorAll('[data-product-id]').forEach(btn => {
+          const id = btn.dataset.productId;
+          const item = cart.find(i => i.id === id);
+          btn.textContent = item ? `In cart (${item.quantity})` : 'Add to cart';
+          btn.classList.toggle('added', !!item);
+        });
+      }
+
+      function renderProducts() {
+        productGrid.innerHTML = '';
+        if (!Array.isArray(products)) products = [];
+        products.forEach(p => {
+          const card = document.createElement('div');
+          card.className = 'product-card';
+          const inCart = cart.find(i => i.id === p.id);
+          card.innerHTML = `
+            <h3>${escapeHtml(p.name)}</h3>
+            <div class="price">$${Number(p.price).toFixed(2)}</div>
+            <button type="button" class="btn-add" data-product-id="${escapeHtml(p.id)}">${inCart ? `In cart (${inCart.quantity})` : 'Add to cart'}</button>
+          `;
+          if (inCart) card.querySelector('.btn-add').classList.add('added');
+          const btn = card.querySelector('.btn-add');
+          btn.addEventListener('click', () => {
+            addToCart(p);
+            btn.textContent = 'In cart (' + (cart.find(i => i.id === p.id).quantity) + ')';
+            btn.classList.add('added');
+          });
+          productGrid.appendChild(card);
+        });
+      }
+
+      function escapeHtml(s) {
+        const div = document.createElement('div');
+        div.textContent = s;
+        return div.innerHTML;
+      }
+
+      function renderCartPage() {
+        if (cart.length === 0) {
+          cartContent.innerHTML = `
+            <div class="cart-empty">
+              Your cart is empty. <a href="#products">Browse products</a> to add items.
+            </div>
+          `;
+          cartFooter.style.display = 'none';
+          return;
+        }
+        cartFooter.style.display = 'flex';
+        const total = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
+        cartTotal.textContent = 'Total: $' + total.toFixed(2);
+        cartContent.innerHTML = `
+          <div class="cart-list">
+            ${cart.map(i => `
+              <div class="cart-item" data-id="${escapeHtml(i.id)}">
+                <div>
+                  <div class="name">${escapeHtml(i.name)}</div>
+                  <div class="price">$${Number(i.price).toFixed(2)} each</div>
+                </div>
+                <div class="qty">
+                  <button type="button" aria-label="Decrease quantity">−</button>
+                  <span>${i.quantity}</span>
+                  <button type="button" aria-label="Increase quantity">+</button>
+                </div>
+                <button type="button" class="remove">Remove</button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        cartContent.querySelectorAll('.cart-item').forEach(row => {
+          const id = row.dataset.id;
+          row.querySelector('.qty button:first-child').addEventListener('click', () => updateCartQty(id, -1));
+          row.querySelector('.qty button:last-child').addEventListener('click', () => updateCartQty(id, 1));
+          row.querySelector('.remove').addEventListener('click', () => removeFromCart(id));
+        });
+      }
+
+      async function showPage(name) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        const pageEl = document.getElementById('page-' + name);
+        if (pageEl) pageEl.classList.add('active');
+        document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+        if (name === 'products' && document.getElementById('nav-products')) document.getElementById('nav-products').classList.add('active');
+        if (name === 'cart' && document.getElementById('nav-cart')) document.getElementById('nav-cart').classList.add('active');
+        if (name === 'cart') {
+          await loadCart();
+          renderCartPage();
+          renderProductButtons();
+        }
+        if (name === 'products') loadProducts();
+      }
+
+      function getPageFromHash() {
+        const hash = (window.location.hash || '#').replace(/^#/, '') || 'home';
+        if (hash === 'cart') return 'cart';
+        if (hash === 'products') return 'products';
+        return 'home';
+      }
+
+      window.addEventListener('hashchange', () => { void showPage(getPageFromHash()); });
+
+      document.getElementById('nav-home').addEventListener('click', (e) => {
+        e.preventDefault();
+        if (window.location.hash) window.location.hash = '';
+        void showPage('home');
+      });
+
+      btnCheckout.addEventListener('click', async () => {
+        if (cart.length === 0) return;
+        const originalLabel = btnCheckout.textContent;
+        btnCheckout.textContent = 'Checking out…';
+        btnCheckout.disabled = true;
+        messageCartEl.style.display = 'none';
+        messageCartEl.textContent = '';
+        const items = cart.map(i => ({ productId: i.id, quantity: i.quantity }));
+        const simulateEl = document.getElementById('simulate-outcome');
+        const simulate = (simulateEl && simulateEl.value) ? simulateEl.value : 'success';
+        try {
+          const res = await fetch('/api/orders', {
+            ...fetchOpts,
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Simulate-Outcome': simulate,
+            },
+            body: JSON.stringify({ items }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const msg = data.error || data.message || res.statusText;
+            throw new Error(msg);
+          }
+          cart = [];
+          await saveCart();
+          renderCartPage();
+          renderCartBadge();
+          if (typeof renderProductButtons === 'function') renderProductButtons();
+          showToast('Order ' + (data.id || '') + ' created. Thank you!');
+          showPage('products');
+        } catch (e) {
+          const msg = e.message || String(e);
+          messageCartEl.textContent = 'Checkout failed: ' + msg;
+          messageCartEl.className = 'message error';
+          messageCartEl.style.display = 'block';
+          messageCartEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          showToast(msg.indexOf('fetch') !== -1 ? 'Network error — is the API running?' : 'Checkout failed', 'error');
+        } finally {
+          btnCheckout.disabled = false;
+          btnCheckout.textContent = originalLabel;
+        }
+      });
+
+      async function loadProducts() {
+        if (loadingEl) loadingEl.style.display = 'block';
+        if (messageEl) { messageEl.style.display = 'none'; messageEl.textContent = ''; }
+        try {
+          const res = await fetch('/api/products');
+          if (!res.ok) throw new Error(res.status + ' ' + res.statusText);
+          const data = await res.json();
+          products = Array.isArray(data) ? data : [];
+        } catch (e) {
+          products = [];
+          if (messageEl) {
+            messageEl.textContent = 'Cannot load products. Is the API running? ' + e.message;
+            messageEl.className = 'message error';
+            messageEl.style.display = 'block';
+          }
+        }
+        if (loadingEl) loadingEl.style.display = 'none';
+        renderProducts();
+      }
+
+      async function init() {
+        await loadCart();
+        renderCartPage();
+        await showPage(getPageFromHash());
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
