@@ -1,7 +1,8 @@
 'use strict';
 
-const endpoint = process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT || process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
-if (!endpoint) return;
+const tracesEndpoint = process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT || process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+const metricsEndpoint = process.env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT || process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+if (!tracesEndpoint && !metricsEndpoint) return;
 
 const { diag, DiagConsoleLogger, DiagLogLevel } = require('@opentelemetry/api');
 const verbose = process.env.OTEL_DIAG_DEBUG === '1' || process.env.OTEL_DIAG_DEBUG === 'true';
@@ -10,22 +11,39 @@ diag.setLogger(new DiagConsoleLogger(), verbose ? DiagLogLevel.DEBUG : DiagLogLe
 const { NodeSDK } = require('@opentelemetry/sdk-node');
 const { getNodeAutoInstrumentations } = require('@opentelemetry/auto-instrumentations-node');
 const { OTLPTraceExporter } = require('@opentelemetry/exporter-trace-otlp-http');
+const { OTLPMetricExporter } = require('@opentelemetry/exporter-metrics-otlp-http');
 const { Resource } = require('@opentelemetry/resources');
 const { SimpleSpanProcessor } = require('@opentelemetry/sdk-trace-base');
+const { PeriodicExportingMetricReader } = require('@opentelemetry/sdk-metrics');
 const { SEMRESATTRS_SERVICE_NAME } = require('@opentelemetry/semantic-conventions');
 
 const serviceName = process.env.OTEL_SERVICE_NAME || 'checkout-service';
-const base = endpoint.replace(/\/$/, '');
-const traceUrl = base.includes('/v1/') ? base : `${base}/v1/traces`;
 
-const exporter = new OTLPTraceExporter({
-  url: traceUrl,
-  timeoutMillis: 15_000,
-});
+const traceUrl = tracesEndpoint
+  ? ((base) => (base.includes('/v1/') ? base : `${base}/v1/traces`))(tracesEndpoint.replace(/\/$/, ''))
+  : null;
+
+const metricsUrl = metricsEndpoint
+  ? ((base) => (base.includes('/v1/') ? base : `${base}/v1/metrics`))(metricsEndpoint.replace(/\/$/, ''))
+  : null;
+
+const spanProcessors = [];
+if (traceUrl) {
+  const traceExporter = new OTLPTraceExporter({ url: traceUrl, timeoutMillis: 15_000 });
+  spanProcessors.push(new SimpleSpanProcessor(traceExporter));
+}
+
+const metricReader = metricsUrl
+  ? new PeriodicExportingMetricReader({
+      exporter: new OTLPMetricExporter({ url: metricsUrl, timeoutMillis: 15_000 }),
+      exportIntervalMillis: Math.max(parseInt(process.env.OTEL_METRIC_EXPORT_INTERVAL_MS || '10000', 10) || 10000, 1000),
+    })
+  : undefined;
 
 const sdk = new NodeSDK({
   resource: new Resource({ [SEMRESATTRS_SERVICE_NAME]: serviceName }),
-  spanProcessors: [new SimpleSpanProcessor(exporter)],
+  spanProcessors,
+  metricReader,
   instrumentations: [
     getNodeAutoInstrumentations({
       '@opentelemetry/instrumentation-fs': { enabled: false },
@@ -33,7 +51,10 @@ const sdk = new NodeSDK({
   ],
 });
 sdk.start();
-console.log(`[otel] ${serviceName}: OTLP HTTP → ${traceUrl} (SimpleSpanProcessor; set OTEL_DIAG_DEBUG=1 for verbose logs)`);
+console.log(
+  `[otel] ${serviceName}: OTLP HTTP → traces=${traceUrl || 'disabled'} metrics=${metricsUrl || 'disabled'} ` +
+    `(set OTEL_DIAG_DEBUG=1 for verbose logs)`
+);
 
 const shutdown = () => sdk.shutdown().catch(() => {});
 process.on('SIGTERM', shutdown);

@@ -18,6 +18,8 @@ Minimal Node.js + Express microservices for e-commerce, intended for observabili
 - **product-service** – Returns a list of products (`GET /products`).
 - **checkout-service** – SQLite DB for orders and session-based carts. Creates an order (`POST /orders`), cart (`GET/POST /cart`), and can simulate success or failure for testing.
 
+Each service writes **structured application logs to stdout** (ISO timestamp, `[service]` name, event + JSON context): HTTP access lines (`http_request`), startup (`server_listening`), catalog/cart/checkout events, and proxy/upstream errors. Use `docker compose logs -f <service>` or your cluster log stack to tail them. This is separate from OpenTelemetry `OTEL_DIAG_DEBUG` diagnostics.
+
 ## Folder structure
 
 ```
@@ -64,9 +66,27 @@ Stop with `Ctrl+C` or:
 docker compose down
 ```
 
-## Sending traces to an OTel collector (e.g. LGTM on k8s)
+## Sending traces and metrics to an OTel collector (e.g. LGTM on k8s)
 
-The app is instrumented with **OpenTelemetry** (traces only) and exports via **OTLP HTTP** (path `/v1/traces` is appended if you omit it).
+The app is instrumented with **OpenTelemetry** and exports via **OTLP HTTP**:
+
+- **Traces:** `/v1/traces` is appended if you omit it from the traces endpoint.
+- **Metrics:** `/v1/metrics` is appended if you omit it from the metrics endpoint.
+
+**Custom application metrics** (prefix `ecommerce.`) are defined in each service’s `app-metrics.js` and recorded from Express handlers/middleware:
+
+| Service | Metrics |
+|---------|---------|
+| `frontend` | `ecommerce.frontend.http.requests`, `ecommerce.frontend.http.duration_ms` |
+| `api-gateway` | `ecommerce.gateway.proxy.requests`, `ecommerce.gateway.proxy.duration_ms` |
+| `product-service` | `ecommerce.products.list.requests` |
+| `checkout-service` | `ecommerce.checkout.cart.reads`, `ecommerce.checkout.cart.writes`, `ecommerce.checkout.cart.line_items`, `ecommerce.checkout.orders.outcomes` |
+
+Environment variables:
+
+- `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` — traces only (or use `OTEL_EXPORTER_OTLP_ENDPOINT` for both traces and metrics base URL).
+- `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` — metrics; defaults to the same value as `OTEL_EXPORTER_OTLP_ENDPOINT` when set.
+- `OTEL_METRIC_EXPORT_INTERVAL_MS` — optional export interval for the periodic metric reader (default `10000`).
 
 1. **Expose the collector’s OTLP HTTP port on your host**  
    If the collector is in the cluster, port-forward the service’s OTLP HTTP port (often **4318** in the pod) to a port on your machine. This repo’s Compose default expects **30318** on the host:
@@ -81,10 +101,11 @@ The app is instrumented with **OpenTelemetry** (traces only) and exports via **O
    If you run services **without** Docker on the same host as the collector, use:
    ```bash
    export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://localhost:30318
+   export OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://localhost:30318
    ```
 
 3. **Confirm in logs**  
-   On startup each service logs: `[otel] <service-name>: OTLP HTTP → http://…/v1/traces`. If you don’t see this, the SDK didn’t start (empty `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`).
+   On startup each service logs a line like: `[otel] <service-name>: OTLP HTTP → traces=http://…/v1/traces metrics=http://…/v1/metrics`. If you don’t see this, the SDK didn’t start (no traces **and** no metrics endpoint configured).
 
 4. **Use the app**  
    Browse and checkout as usual. Traces should show up in your backend (e.g. Tempo). Service names: `frontend`, `api-gateway`, `product-service`, `checkout-service`.
@@ -94,7 +115,7 @@ The app is instrumented with **OpenTelemetry** (traces only) and exports via **O
    - **Export errors:** Run with `OTEL_LOG_LEVEL=debug` on a service (add to `environment` in compose) for verbose OTel logs.
 
 6. **Disable export**  
-   In `docker-compose.yml`, change the env line to `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}` (empty default). With no value set, `instrument.js` skips starting the SDK.
+   In `docker-compose.yml`, set both `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` to empty defaults (or unset them). With no traces **and** no metrics endpoint, `instrument.js` skips starting the SDK.
 
 ## Run locally (without Docker)
 

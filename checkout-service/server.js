@@ -1,5 +1,7 @@
 const express = require('express');
 const cookieParser = require('cookie-parser');
+const { recordCartRead, recordCartWrite, recordOrderOutcome } = require('./app-metrics');
+const { info, warn, requestLogMiddleware } = require('./logger');
 const Database = require('better-sqlite3');
 const path = require('path');
 const { randomUUID } = require('crypto');
@@ -38,25 +40,30 @@ function getOrCreateSessionId(req, res) {
 
 app.use(cookieParser());
 app.use(express.json());
+app.use(requestLogMiddleware());
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', service: 'checkout-service' });
 });
 
 app.get('/cart', (req, res) => {
+  recordCartRead();
   const sessionId = getOrCreateSessionId(req, res);
   const row = db.prepare('SELECT items FROM carts WHERE session_id = ?').get(sessionId);
   const items = row ? JSON.parse(row.items) : [];
+  info('cart_read', { line_items: items.length });
   res.json(items);
 });
 
 app.post('/cart', (req, res) => {
   const sessionId = getOrCreateSessionId(req, res);
   const items = Array.isArray(req.body.items) ? req.body.items : [];
+  recordCartWrite(items.length);
   const now = new Date().toISOString();
   db.prepare(
     'INSERT INTO carts (session_id, items, updated_at) VALUES (?, ?, ?) ON CONFLICT(session_id) DO UPDATE SET items = ?, updated_at = ?'
   ).run(sessionId, JSON.stringify(items), now, JSON.stringify(items), now);
+  info('cart_saved', { line_items: items.length });
   res.json(items);
 });
 
@@ -97,6 +104,11 @@ app.post('/orders', (req, res) => {
   const randomFail = !forceSuccess && CHECKOUT_FAIL_RATE > 0 && Math.random() < CHECKOUT_FAIL_RATE;
 
   if (forceFail || randomFail) {
+    recordOrderOutcome(forceFail ? 'simulated_failure' : 'random_failure');
+    warn('checkout_failed', {
+      reason: forceFail ? 'simulated' : 'random',
+      checkout_line_items: Array.isArray(items) ? items.length : 0,
+    });
     return res.status(500).json({
       error: 'Simulated checkout failure',
       code: 'SIMULATED_FAILURE',
@@ -112,9 +124,11 @@ app.post('/orders', (req, res) => {
   ).run(orderId, sessionId, JSON.stringify(items), 'created', now);
 
   const order = { id: orderId, items, status: 'created', createdAt: now };
+  recordOrderOutcome('success');
+  info('order_created', { order_id: orderId, checkout_line_items: items.length });
   res.status(201).json(order);
 });
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Checkout service listening on port ${PORT}`);
+  info('server_listening', { port: PORT, db_path: DB_PATH });
 });

@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - checkout-pvc.yaml
+  - services.yaml
+  - deployments.yaml
+  # Optional: expose frontend outside the cluster
+  - frontend-nodeport.yaml
+

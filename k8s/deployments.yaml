@@ -1,0 +1,192 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: product-service
+  namespace: obsv-ecommerce
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: product-service
+  template:
+    metadata:
+      labels:
+        app: product-service
+    spec:
+      containers:
+        - name: product-service
+          # Replace with your built image
+          image: ghcr.io/REPLACE_ME/obsv-ecommerce-product-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3002
+              name: http
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: product-service
+          envFrom:
+            - configMapRef:
+                name: obsv-ecommerce-config
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3002
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3002
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout-service
+  namespace: obsv-ecommerce
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: checkout-service
+  template:
+    metadata:
+      labels:
+        app: checkout-service
+    spec:
+      containers:
+        - name: checkout-service
+          # Replace with your built image
+          image: ghcr.io/REPLACE_ME/obsv-ecommerce-checkout-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3003
+              name: http
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: checkout-service
+            - name: DB_PATH
+              value: /app/data/shop.db
+          envFrom:
+            - configMapRef:
+                name: obsv-ecommerce-config
+          volumeMounts:
+            - name: checkout-data
+              mountPath: /app/data
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3003
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3003
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: checkout-data
+          persistentVolumeClaim:
+            claimName: checkout-data
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: obsv-ecommerce
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+        - name: api-gateway
+          # Replace with your built image
+          image: ghcr.io/REPLACE_ME/obsv-ecommerce-api-gateway:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3001
+              name: http
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: api-gateway
+            - name: PRODUCT_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: obsv-ecommerce-config
+                  key: PRODUCT_SERVICE_URL
+            - name: CHECKOUT_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: obsv-ecommerce-config
+                  key: CHECKOUT_SERVICE_URL
+          envFrom:
+            - configMapRef:
+                name: obsv-ecommerce-config
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3001
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3001
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: obsv-ecommerce
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          # Replace with your built image
+          image: ghcr.io/REPLACE_ME/obsv-ecommerce-frontend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 4000
+              name: http
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: frontend
+            - name: GATEWAY_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: obsv-ecommerce-config
+                  key: GATEWAY_URL
+          envFrom:
+            - configMapRef:
+                name: obsv-ecommerce-config
+          readinessProbe:
+            httpGet:
+              path: /config
+              port: 4000
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /config
+              port: 4000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+

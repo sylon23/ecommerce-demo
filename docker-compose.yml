@@ -1,6 +1,8 @@
 # OTLP HTTP → collector on the host (e.g. port-forward 30318). Default uses host.docker.internal so
 # containers reach your machine, not "localhost" inside each container.
-# Local runs without Docker: export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://localhost:30318
+# Local runs without Docker:
+#   export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://localhost:30318
+#   export OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://localhost:30318
 
 services:
   frontend:
@@ -11,6 +13,7 @@ services:
       GATEWAY_URL: http://api-gateway:3001
       OTEL_SERVICE_NAME: frontend
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://host.docker.internal:30318}
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:-http://host.docker.internal:30318}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -25,6 +28,7 @@ services:
       CHECKOUT_SERVICE_URL: http://checkout-service:3003
       OTEL_SERVICE_NAME: api-gateway
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://host.docker.internal:30318}
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:-http://host.docker.internal:30318}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -38,6 +42,7 @@ services:
     environment:
       OTEL_SERVICE_NAME: product-service
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://host.docker.internal:30318}
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:-http://host.docker.internal:30318}
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
@@ -48,6 +53,7 @@ services:
     environment:
       OTEL_SERVICE_NAME: checkout-service
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://host.docker.internal:30318}
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:-http://host.docker.internal:30318}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

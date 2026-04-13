@@ -1,4 +1,6 @@
 const express = require('express');
+const { recordProductListRequest } = require('./app-metrics');
+const { info, requestLogMiddleware } = require('./logger');
 const app = express();
 const PORT = process.env.PORT || 3002;
 
@@ -11,15 +13,18 @@ const products = [
 ];
 
 app.use(express.json());
+app.use(requestLogMiddleware());
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', service: 'product-service' });
 });
 
 app.get('/products', (req, res) => {
+  recordProductListRequest();
+  info('products_served', { count: products.length });
   res.json(products);
 });
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Product service listening on port ${PORT}`);
+  info('server_listening', { port: PORT, catalog_size: products.length });
 });

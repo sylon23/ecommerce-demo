@@ -1,5 +1,7 @@
 const express = require('express');
 const { createProxyMiddleware } = require('http-proxy-middleware');
+const { expressMiddleware: gatewayMetricsMiddleware } = require('./app-metrics');
+const { info, error, requestLogMiddleware } = require('./logger');
 const PORT = process.env.PORT || 3001;
 
 const PRODUCT_SERVICE_URL = process.env.PRODUCT_SERVICE_URL || 'http://product-service:3002';
@@ -16,6 +18,14 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use(requestLogMiddleware());
+app.use(gatewayMetricsMiddleware());
+
+function proxyOnError(err, req, res) {
+  error('upstream_proxy_error', { message: err.message, path: req.originalUrl || req.url });
+  if (!res.headersSent) res.status(502).json({ error: 'Bad gateway' });
+}
+
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', service: 'api-gateway' });
 });
@@ -27,6 +37,7 @@ app.use(
     target: PRODUCT_SERVICE_URL,
     pathRewrite: { '^/api/products': '/products' },
     changeOrigin: true,
+    onError: proxyOnError,
   })
 );
 
@@ -36,6 +47,7 @@ app.use(
     target: CHECKOUT_SERVICE_URL,
     pathRewrite: { '^/api/orders': '/orders' },
     changeOrigin: true,
+    onError: proxyOnError,
   })
 );
 
@@ -45,6 +57,7 @@ app.use(
     target: CHECKOUT_SERVICE_URL,
     pathRewrite: { '^/api/cart': '/cart' },
     changeOrigin: true,
+    onError: proxyOnError,
   })
 );
 
@@ -54,11 +67,16 @@ app.use(
     target: CHECKOUT_SERVICE_URL,
     pathRewrite: { '^/api/debug': '/debug' },
     changeOrigin: true,
+    onError: proxyOnError,
   })
 );
 
 app.use(express.json());
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`API Gateway listening on port ${PORT}`);
+  info('server_listening', {
+    port: PORT,
+    product_service: PRODUCT_SERVICE_URL,
+    checkout_service: CHECKOUT_SERVICE_URL,
+  });
 });
