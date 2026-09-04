@@ -2,7 +2,8 @@
 
 const tracesEndpoint = process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT || process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
 const metricsEndpoint = process.env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT || process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
-if (!tracesEndpoint && !metricsEndpoint) return;
+const logsEndpoint = process.env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT || process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+if (!tracesEndpoint && !metricsEndpoint && !logsEndpoint) return;
 
 const { diag, DiagConsoleLogger, DiagLogLevel } = require('@opentelemetry/api');
 const verbose = process.env.OTEL_DIAG_DEBUG === '1' || process.env.OTEL_DIAG_DEBUG === 'true';
@@ -12,9 +13,11 @@ const { NodeSDK } = require('@opentelemetry/sdk-node');
 const { getNodeAutoInstrumentations } = require('@opentelemetry/auto-instrumentations-node');
 const { OTLPTraceExporter } = require('@opentelemetry/exporter-trace-otlp-http');
 const { OTLPMetricExporter } = require('@opentelemetry/exporter-metrics-otlp-http');
+const { OTLPLogExporter } = require('@opentelemetry/exporter-logs-otlp-http');
 const { Resource } = require('@opentelemetry/resources');
 const { SimpleSpanProcessor } = require('@opentelemetry/sdk-trace-base');
 const { PeriodicExportingMetricReader } = require('@opentelemetry/sdk-metrics');
+const { SimpleLogRecordProcessor } = require('@opentelemetry/sdk-logs');
 const { SEMRESATTRS_SERVICE_NAME } = require('@opentelemetry/semantic-conventions');
 
 const serviceName = process.env.OTEL_SERVICE_NAME || 'checkout-service';
@@ -25,6 +28,10 @@ const traceUrl = tracesEndpoint
 
 const metricsUrl = metricsEndpoint
   ? ((base) => (base.includes('/v1/') ? base : `${base}/v1/metrics`))(metricsEndpoint.replace(/\/$/, ''))
+  : null;
+
+const logsUrl = logsEndpoint
+  ? ((base) => (base.includes('/v1/') ? base : `${base}/v1/logs`))(logsEndpoint.replace(/\/$/, ''))
   : null;
 
 const spanProcessors = [];
@@ -40,19 +47,25 @@ const metricReader = metricsUrl
     })
   : undefined;
 
+const logRecordProcessors = logsUrl
+  ? [new SimpleLogRecordProcessor(new OTLPLogExporter({ url: logsUrl, timeoutMillis: 15_000 }))]
+  : [];
+
 const sdk = new NodeSDK({
   resource: new Resource({ [SEMRESATTRS_SERVICE_NAME]: serviceName }),
   spanProcessors,
   metricReader,
+  logRecordProcessors,
   instrumentations: [
     getNodeAutoInstrumentations({
       '@opentelemetry/instrumentation-fs': { enabled: false },
+      '@opentelemetry/instrumentation-winston': { disableLogSending: true },
     }),
   ],
 });
 sdk.start();
 console.log(
-  `[otel] ${serviceName}: OTLP HTTP → traces=${traceUrl || 'disabled'} metrics=${metricsUrl || 'disabled'} ` +
+  `[otel] ${serviceName}: OTLP HTTP → traces=${traceUrl || 'disabled'} metrics=${metricsUrl || 'disabled'} logs=${logsUrl || 'disabled'} ` +
     `(set OTEL_DIAG_DEBUG=1 for verbose logs)`
 );
 

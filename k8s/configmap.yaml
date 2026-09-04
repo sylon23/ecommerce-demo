@@ -9,11 +9,10 @@ data:
   CHECKOUT_SERVICE_URL: "http://checkout-service:3003"
   GATEWAY_URL: "http://api-gateway:3001"
 
-  # OpenTelemetry
-  # Set this to your collector OTLP HTTP endpoint in-cluster.
-  # Example: "http://otel-collector.observability.svc.cluster.local:4318"
-  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ""
-  OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: ""
+  # OpenTelemetry — pointing at the agent collector in otel-observability
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://otelcol-agent-collector.otel-observability.svc.cluster.local:4318"
+  OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: "http://otelcol-agent-collector.otel-observability.svc.cluster.local:4318"
+  # OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: "http://otelcol-agent-collector.otel-observability.svc.cluster.local:4318"
 
   # Metrics export interval (ms)
   OTEL_METRIC_EXPORT_INTERVAL_MS: "10000"

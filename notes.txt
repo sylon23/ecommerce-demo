@@ -1,0 +1,30 @@
+Step 1: Building lcoal docker images
+    cd ~/Documents/personal-labs/obsv-ecomerce
+
+
+    docker build -t obsv-ecommerce/product-service:latest ./product-service
+    docker build -t obsv-ecommerce/api-gateway:latest ./api-gateway
+    docker build -t obsv-ecommerce/checkout-service:latest ./checkout-service
+    docker build -t obsv-ecommerce/frontend:latest ./frontend
+
+
+    docker tag obsv-ecommerce/product-service:latest obsv-ecommerce/product-service:v1
+    docker tag obsv-ecommerce/api-gateway:latest obsv-ecommerce/api-gateway:v1
+    docker tag obsv-ecommerce/checkout-service:latest obsv-ecommerce/checkout-service:v1
+    docker tag obsv-ecommerce/frontend:latest obsv-ecommerce/frontend:v1
+
+Step 2: Deploy image
+    kubectl apply -k ~/Documents/personal-labs/obsv-ecomerce/k8s/
+
+Step 3: Confirm rollout
+    kubectl get pods -n obsv-ecommerce -w
+
+Step 4: Access Frontend via nodeport
+    http://localhost:30400
+
+
+
+
+Building local docker images
+    https://docs.rancherdesktop.io/tutorials/working-with-images/
+

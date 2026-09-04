@@ -1,6 +1,5 @@
 'use strict';
 
-const { context, trace } = require('@opentelemetry/api');
 const winston = require('winston');
 
 const service = process.env.OTEL_SERVICE_NAME || process.env.SERVICE_NAME || 'app';
@@ -12,26 +11,12 @@ function newRequestId() {
   return `${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 10)}`;
 }
 
-function getTraceContext() {
-  try {
-    const span = trace.getSpan(context.active());
-    const sc = span && span.spanContext ? span.spanContext() : null;
-    if (!sc || !sc.traceId) return {};
-    return { trace_id: sc.traceId, span_id: sc.spanId };
-  } catch (_) {
-    return {};
-  }
-}
-
 const logger = winston.createLogger({
   level,
   format: winston.format.combine(
     winston.format.timestamp(),
     winston.format((info) => {
       info.service = service;
-      const tc = getTraceContext();
-      if (tc.trace_id) info.trace_id = tc.trace_id;
-      if (tc.span_id) info.span_id = tc.span_id;
       return info;
     })(),
     winston.format.json()
