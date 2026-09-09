@@ -60,6 +60,11 @@ const sdk = new NodeSDK({
     getNodeAutoInstrumentations({
       '@opentelemetry/instrumentation-fs': { enabled: false },
       '@opentelemetry/instrumentation-winston': { disableLogSending: true },
+      '@opentelemetry/instrumentation-http': {
+        // Kubelet by User-Agent, not path, so real /health and /config stay
+        // traced. No server span also means no express child spans.
+        ignoreIncomingRequestHook: (req) => (req.headers['user-agent'] || '').startsWith('kube-probe/'),
+      },
     }),
   ],
 });

@@ -27,4 +27,3 @@ Step 4: Access Frontend via nodeport
 
 Building local docker images
     https://docs.rancherdesktop.io/tutorials/working-with-images/
-

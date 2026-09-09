@@ -20,6 +20,11 @@ app.get('/health', (req, res) => {
 });
 
 app.get('/products', (req, res) => {
+  // ?fail=1 returns 500, which auto-instrumentation maps to span status Error.
+  if (req.query.fail === '1') {
+    res.status(500).json({ error: 'synthetic_failure' });
+    return;
+  }
   recordProductListRequest();
   info('products_served', { count: products.length });
   res.json(products);
