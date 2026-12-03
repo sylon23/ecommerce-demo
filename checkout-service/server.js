@@ -13,6 +13,10 @@ const SESSION_COOKIE = 'obsv_sid';
 
 const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'shop.db');
 const db = new Database(DB_PATH);
+// WAL appends to one log file instead of creating, fsyncing and deleting a
+// rollback journal on every write; NORMAL syncs at checkpoints, not per commit.
+db.pragma('journal_mode = WAL');
+db.pragma('synchronous = NORMAL');
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS orders (
@@ -42,11 +46,11 @@ app.use(cookieParser());
 app.use(express.json());
 app.use(requestLogMiddleware());
 
-app.get('/health', (req, res) => {
+app.get('/health', function health(req, res) {
   res.json({ status: 'ok', service: 'checkout-service' });
 });
 
-app.get('/cart', (req, res) => {
+app.get('/cart', function getCart(req, res) {
   recordCartRead();
   const sessionId = getOrCreateSessionId(req, res);
   const row = db.prepare('SELECT items FROM carts WHERE session_id = ?').get(sessionId);
@@ -55,7 +59,7 @@ app.get('/cart', (req, res) => {
   res.json(items);
 });
 
-app.post('/cart', (req, res) => {
+app.post('/cart', function saveCart(req, res) {
   const sessionId = getOrCreateSessionId(req, res);
   const items = Array.isArray(req.body.items) ? req.body.items : [];
   recordCartWrite(items.length);
@@ -67,7 +71,7 @@ app.post('/cart', (req, res) => {
   res.json(items);
 });
 
-app.get('/debug', (req, res) => {
+app.get('/debug', function debugDump(req, res) {
   const orders = db.prepare(
     'SELECT id, session_id, items, status, created_at FROM orders ORDER BY created_at DESC'
   ).all();
@@ -80,7 +84,7 @@ app.get('/debug', (req, res) => {
   });
 });
 
-app.get('/orders', (req, res) => {
+app.get('/orders', function listOrders(req, res) {
   const limit = Math.min(parseInt(req.query.limit, 10) || 50, 100);
   const rows = db.prepare(
     'SELECT id, session_id, items, status, created_at FROM orders ORDER BY created_at DESC LIMIT ?'
@@ -95,7 +99,7 @@ app.get('/orders', (req, res) => {
   res.json(orders);
 });
 
-app.post('/orders', (req, res) => {
+app.post('/orders', function createOrder(req, res) {
   const { items = [] } = req.body;
   const sessionId = getOrCreateSessionId(req, res);
   const simulate = (req.get('X-Simulate-Outcome') || req.query.simulate || '').toLowerCase();

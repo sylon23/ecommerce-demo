@@ -58,7 +58,7 @@ spec:
       containers:
         - name: checkout-service
           # Replace with your built image
-          image: obsv-ecommerce/checkout-service:v2
+          image: obsv-ecommerce/checkout-service:v3
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3003
